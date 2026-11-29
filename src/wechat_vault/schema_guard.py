@@ -12,19 +12,25 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-BASELINE_PATH = Path(__file__).with_name("schema_baseline.json")
+BASELINE_DIR = Path(__file__).parent
+BASELINE_BY_SOURCE = {"mac": "schema_baseline.json", "win": "schema_baseline-win.json"}
+BASELINE_PATH = BASELINE_DIR / BASELINE_BY_SOURCE["mac"]
 
 
-def load(path: Path | None = None) -> dict:
-    p = path or BASELINE_PATH
+def baseline_path(source: str = "mac") -> Path:
+    return BASELINE_DIR / BASELINE_BY_SOURCE.get(source, f"schema_baseline-{source}.json")
+
+
+def load(path: Path | None = None, source: str = "mac") -> dict:
+    p = path or baseline_path(source)
     try:
         return json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
 
 
-def save(schema: dict, path: Path | None = None) -> Path:
-    p = path or BASELINE_PATH
+def save(schema: dict, path: Path | None = None, source: str = "mac") -> Path:
+    p = path or baseline_path(source)
     p.write_text(json.dumps(schema, ensure_ascii=False, sort_keys=True, indent=1) + "\n", encoding="utf-8")
     return p
 
@@ -65,3 +71,40 @@ def summary_lines(diff: dict, limit: int = 8) -> list[str]:
     if more > 0:
         lines.append(f"- …另有 {more} 处")
     return lines
+
+def _main(argv=None):
+    """给 Windows 侧用的独立入口：核对导出时生成的 schema.json。"""
+    import argparse
+    import sys
+
+    parser = argparse.ArgumentParser(description="核对微信表结构是否和基线一致")
+    parser.add_argument("schema", type=Path, help="导出目录里的 schema.json")
+    parser.add_argument("--source", default="win", choices=["mac", "win"], help="基线归属，默认 win")
+    parser.add_argument("--accept", action="store_true", help="把这份结构写成新基线")
+    args = parser.parse_args(argv)
+
+    current = json.loads(args.schema.read_text(encoding="utf-8"))
+    base = load(source=args.source)
+    if not base:
+        save(current, source=args.source)
+        print(f"没有基线，已写入 {baseline_path(args.source)}")
+        return 0
+    diff = compare(base, current)
+    if not diff["changed"]:
+        print("微信表结构无变化")
+        return 0
+    print("微信表结构有变化：")
+    for line in summary_lines(diff, limit=20):
+        print(" ", line)
+    if args.accept:
+        save(current, source=args.source)
+        print(f"基线已更新 → {baseline_path(args.source)}")
+    else:
+        print("确认无害后加 --accept 更新基线")
+    return 1
+
+
+if __name__ == "__main__":
+    import sys
+
+    sys.exit(_main())

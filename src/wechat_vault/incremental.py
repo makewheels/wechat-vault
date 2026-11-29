@@ -128,7 +128,7 @@ def run(args: argparse.Namespace) -> dict:
         schema_path = out.parent / "schema.json"
         if schema_path.exists():
             current_schema = json.loads(schema_path.read_text(encoding="utf-8"))
-        diff = schema_guard.compare(schema_guard.load(), current_schema) if current_schema else {"changed": False}
+        diff = schema_guard.compare(schema_guard.load(source=args.source), current_schema) if current_schema else {"changed": False}
         if diff["changed"]:
             log(f"[incremental] 微信表结构有变化: {len(diff['added'])} 新表/库, "
                 f"{len(diff['removed'])} 消失, {len(diff['columns'])} 列变化")
@@ -175,7 +175,7 @@ def run(args: argparse.Namespace) -> dict:
                 headers={"Content-Type": "application/json"},
             )
     if current_schema and args.accept_schema:
-        path = schema_guard.save(current_schema)
+        path = schema_guard.save(current_schema, source=args.source)
         log(f"[incremental] 基线已更新 → {path}")
     if not args.dry_run:
         oss.bucket.put_object(
