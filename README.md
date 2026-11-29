@@ -15,6 +15,25 @@
 - Windows 侧按 `HANDOFF-WINDOWS.md` 产出暂存包；Mac 用 `import-staging` 入库。
 - 云资源已存在（2026-11-24 实查）：Tablestore 实例和私有 OSS 均为 `wechat-vault`。应用凭据不含建表/删行权限；现有库导入无需跑 `init`。
 
+## 微信表结构监控
+
+微信升级不会说明改了什么，也可能悄悄改表结构。每次增量同步都会顺手做一次比对：
+
+- 导出阶段本来就要解密打开 `session` / `contact` / `message_*.db`，顺手把每张表的列名与类型写进
+  staging 同级的 `schema.json`（不额外解密、不额外耗时）；
+- 与仓库里的基线 `src/wechat_vault/schema_baseline.json` 比对，有差异时在飞书成功卡片里多一行
+  「微信表结构 ⚠️ 有变化」，并列出前 8 处差异；
+- 差异只在通知里提示，**不阻塞备份**；同时把当次结构存到 OSS `schema/<source>/<时间>.json` 留档。
+
+确认改动无害（不影响解析）后更新基线：
+
+```sh
+sh deploy/run-mac.sh uv run python -u -m wechat_vault.incremental \
+  --account-root "<账号目录>" --source mac --dry-run --accept-schema
+```
+
+`--accept-schema` 只写本机基线文件，不需要连云端写入。比对逻辑的单测在 `tests/test_schema_guard.py`。
+
 ## Mac 直读与密钥隔离
 
 Mac 的 WeFlow 当前卡在原生库初始化（`InitProtection -101`），改用仓库内直读器：

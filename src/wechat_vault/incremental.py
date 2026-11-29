@@ -122,6 +122,21 @@ def run(args: argparse.Namespace) -> dict:
         manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
         log(f"[incremental] exported {manifest['counts']}")
 
+        from . import schema_guard
+
+        current_schema = {}
+        schema_path = out.parent / "schema.json"
+        if schema_path.exists():
+            current_schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        diff = schema_guard.compare(schema_guard.load(), current_schema) if current_schema else {"changed": False}
+        if diff["changed"]:
+            log(f"[incremental] 微信表结构有变化: {len(diff['added'])} 新表/库, "
+                f"{len(diff['removed'])} 消失, {len(diff['columns'])} 列变化")
+            for line in schema_guard.summary_lines(diff):
+                log(f"  {line}")
+        else:
+            log("[incremental] 微信表结构无变化")
+
         contacts_path = out / "contacts.jsonl"
         if contacts_path.exists() and not args.dry_run:
             contacts = [json.loads(line) for line in contacts_path.read_text(encoding="utf-8").splitlines()]
@@ -148,8 +163,20 @@ def run(args: argparse.Namespace) -> dict:
         "since": since,
         "export": manifest["counts"],
         "import": result,
+        "schema": diff,
         "completed_at": int(time.time()),
     }
+    if not args.dry_run and current_schema:
+        if diff.get("changed"):
+            stamp = time.strftime("%Y%m%dT%H%M%S")
+            oss.bucket.put_object(
+                f"schema/{args.source}/{stamp}.json",
+                json.dumps(current_schema, ensure_ascii=False, sort_keys=True).encode(),
+                headers={"Content-Type": "application/json"},
+            )
+    if current_schema and args.accept_schema:
+        path = schema_guard.save(current_schema)
+        log(f"[incremental] 基线已更新 → {path}")
     if not args.dry_run:
         oss.bucket.put_object(
             f"manifests/{manifest['account_id']}/{args.source}/incremental-latest.json",
@@ -173,6 +200,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--no-notify-failure", action="store_true",
                         help="do not send the Feishu failure message (a retrying wrapper sends it on the last attempt)")
     parser.add_argument("--test-notify", action="store_true", help="send a test Feishu message and exit")
+    parser.add_argument("--accept-schema", action="store_true",
+                        help="把本次读到的微信表结构写成新基线（确认变更无害后再用）")
     return parser
 
 
@@ -196,9 +225,22 @@ def success_card(summary: dict, seconds: int, host: str) -> dict:
             ("已存在（跳过）", str(result["duplicates"])),
             ("媒体新上传", str(result["media_uploaded"])),
             ("媒体已存在", str(result["media_present"])),
+            ("微信表结构", "⚠️ 有变化" if (summary.get("schema") or {}).get("changed") else "无变化"),
         ],
-        "body": f"媒体缺失 {result['media_missing']} 个" if result["media_missing"] else "",
+        "body": _schema_body(summary) + (f"\n\n媒体缺失 {result['media_missing']} 个" if result["media_missing"] else ""),
     }
+
+
+def _schema_body(summary: dict) -> str:
+    from . import schema_guard
+
+    diff = summary.get("schema") or {}
+    if not diff.get("changed"):
+        return ""
+    lines = schema_guard.summary_lines(diff)
+    return ("**微信表结构变了**（备份不受影响，但可能影响解析）\n"
+            + "\n".join(lines)
+            + "\n\n确认无害后运行一次 `--accept-schema` 更新基线；有影响的话要改代码。")
 
 
 def failure_card(source: str, host: str, message: str) -> dict:

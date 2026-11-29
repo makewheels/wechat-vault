@@ -86,6 +86,14 @@ def decode_content(value):
     return str(value)
 
 
+def dump_schema(con):
+    """{table: ["col TYPE", ...]} —— 用来和基线比对，看微信升级有没有改表结构。"""
+    out = {}
+    for (name,) in con.execute("select name from sqlite_master where type='table' order by name"):
+        out[name] = [f"{c[1]} {c[2] or ''}".strip() for c in con.execute(f'pragma table_info("{name}")')]
+    return out
+
+
 class SnapshotClient:
     """Serves the small slice of WeFlow's HTTP API that Exporter uses, straight from the databases."""
 
@@ -102,6 +110,8 @@ class SnapshotClient:
         self.contact_con = self.open("contact/contact.db")
         require_columns("session.db", self.session_con, "SessionTable", REQUIRED_COLUMNS["SessionTable"])
         require_columns("contact.db", self.contact_con, "contact", REQUIRED_COLUMNS["contact"])
+        self.schema = {"session/session.db": dump_schema(self.session_con),
+                       "contact/contact.db": dump_schema(self.contact_con)}
         self.message_dbs = []
         for path in sorted((self.root / "message").glob("*message_[0-9]*.db")):
             if path.name.endswith(("_fts.db", "_resource.db")):
@@ -114,6 +124,7 @@ class SnapshotClient:
             for (name,) in con.execute("select name from sqlite_master where type='table' and name like 'Msg\\_%' escape '\\'"):
                 require_columns(f"{path.name}/{name}", con, name, REQUIRED_COLUMNS["Msg"])
                 tables[name[4:]] = name
+            self.schema[f"message/{path.name}"] = dump_schema(con)
             self.message_dbs.append({"name": path.name, "con": con, "names": names, "tables": tables})
         if not self.message_dbs:
             raise ew.ExportError(f"no message_*.db under {self.root / 'message'}")
@@ -357,6 +368,9 @@ def main(argv=None):
         client = SnapshotClient(db_storage, passphrase, os.environ.get("WECHAT_MY_WXID"), since=opts.since)
         if opts.check:
             return run_check(client)
+        schema_path = Path(opts.out).parent / "schema.json"
+        schema_path.write_text(json.dumps(client.schema, ensure_ascii=False, sort_keys=True, indent=1),
+                               encoding="utf-8")
         workdir = Path(opts.out) / ".media-work"
         if not opts.no_media:
             aes_key, xor_key = load_image_keys(opts.weflow_config)

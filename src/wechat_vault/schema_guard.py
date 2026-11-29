@@ -1,0 +1,67 @@
+"""微信表结构守卫：把每次导出时读到的表结构，和仓库里的基线比对。
+
+微信升级不会告知改了什么，改动也不一定影响归档。所以这里只做两件事：
+1. 每次都把当前表结构记下来（导出阶段已经打开库，不额外解密）；
+2. 和基线不一致时给出人话差异，由增量同步塞进飞书卡片，不阻塞备份。
+
+基线文件 `schema_baseline.json` 与代码同目录，用 `--accept-schema` 更新。
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+BASELINE_PATH = Path(__file__).with_name("schema_baseline.json")
+
+
+def load(path: Path | None = None) -> dict:
+    p = path or BASELINE_PATH
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def save(schema: dict, path: Path | None = None) -> Path:
+    p = path or BASELINE_PATH
+    p.write_text(json.dumps(schema, ensure_ascii=False, sort_keys=True, indent=1) + "\n", encoding="utf-8")
+    return p
+
+
+def compare(baseline: dict, current: dict) -> dict:
+    """返回 {added_tables, removed_tables, column_changes: [(db, table, 说明)]}。"""
+    added, removed, columns = [], [], []
+    for db, tables in sorted(current.items()):
+        base_tables = baseline.get(db)
+        if base_tables is None:
+            added.append(f"{db}（新库）")
+            continue
+        for table in sorted(tables):
+            if table not in base_tables:
+                added.append(f"{db}/{table}（新表）")
+                continue
+            old = set(base_tables[table])
+            new = set(tables[table])
+            for col in sorted(new - old):
+                columns.append(f"{db}/{table} 新增列 {col}")
+            for col in sorted(old - new):
+                columns.append(f"{db}/{table} 少了列 {col}")
+        for table in sorted(set(base_tables) - set(tables)):
+            removed.append(f"{db}/{table}（表消失）")
+    for db in sorted(set(baseline) - set(current)):
+        removed.append(f"{db}（库消失）")
+    changed = bool(added or removed or columns)
+    return {"changed": changed, "added": added, "removed": removed, "columns": columns}
+
+
+def summary_lines(diff: dict, limit: int = 8) -> list[str]:
+    items = diff["added"] + diff["removed"] + diff["columns"]
+    if not items:
+        return []
+    head = items[:limit]
+    more = len(items) - len(head)
+    lines = [f"- {x}" for x in head]
+    if more > 0:
+        lines.append(f"- …另有 {more} 处")
+    return lines

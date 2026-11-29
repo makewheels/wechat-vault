@@ -146,6 +146,7 @@ def main():
         summary["counts"].get("failed", 0)
         + summary["counts"].get("conversion_failed", 0)
         + verification["duplicate_identities"]
+        + verification["media"].get("missing", 0)
     )
     result = {
         "status": "partial" if incomplete else "complete",
