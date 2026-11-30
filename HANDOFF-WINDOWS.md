@@ -83,25 +83,46 @@ ffprobe -version
 - 消息为空：数据库没解密/没加载；先在 WeFlow UI 打开该会话，再重试（客户端本身有“首次偶尔空”的现象，重试 3 次）。
 - 媒体 404：本地文件已被清理；记 `media_missing`，不要中断整个导出。
 
-## 2.5 表结构基线（2026-11-29 新增，务必执行）
+## 2.5 表结构基线（务必执行）
 
-微信升级不会说明改了什么，所以导出时要顺手记录表结构、和基线比对。
-
-流程（在 Windows 上，导出之后、打包装箱之前）：
+微信升级不会说明改了什么，所以要记录表结构快照、和基线比对。**Windows 侧基线目前还没生成，
+第一次执行本节的产出就是它**（Mac 侧已有 `schema_baseline.json`，两边按 `--source` 分开存，互不覆盖）。
 
 ```powershell
-# 1) 导出会生成 schema.json（在 --out 的上一级目录，和 staging 并列）
-uv run python -m wechat_vault.schema_guard "<导出目录>\schema.json" --source win
+# 1) 先跑一次文本导出。schema.json 只在这条路径产出（--check 是只读，不写文件）
+python windows\export_snapshot.py --out W:\wechat-export-win --no-media
+
+# 2) 注意：schema.json 写在 --out 的【上一级】，不在 out 目录里面 → W:\schema.json
+uv run python -m wechat_vault.schema_guard "W:\schema.json" --source win
+
+# 3) 再跑一次，确认稳定
+uv run python -m wechat_vault.schema_guard "W:\schema.json" --source win
 ```
 
-- 第一次运行：没有基线，脚本会把当前结构写成 `src/wechat_vault/schema_baseline-win.json`，正常继续；
-- 之后运行：若打印「微信表结构无变化」→ 继续打包；
-- 若打印「微信表结构有变化」并列出新增/缺失的表或列 → **先不要 --accept**，把这段输出贴回给乔彬，
-  由他判断是否影响归档解析。确认无害后再跑一次带 `--accept` 的命令更新基线，然后把
-  `schema_baseline-win.json` 一起提交进仓库。
+- 第一次运行：没有基线，脚本把当前结构写成 `src/wechat_vault/schema_baseline-win.json`，正常继续；
+- 之后运行：打印「微信表结构无变化」→ 继续打包；
+- 打印「微信表结构有变化」→ 按下面的表判断，**不要盲目 `--accept`**。
 
-这条检查只读 schema，不动数据、不影响打包格式；mac 侧有自己的基线 `schema_baseline.json`，
-两边互不覆盖（按 `--source` 选文件）。
+| 情况 | 处理 |
+|---|---|
+| 新增 `Msg_<32位hex>` 表，列仍是 17 列（local_id / server_id / local_type / sort_seq / real_sender_id / create_time / status / upload_status / download_status / server_seq / origin_source / source / message_content / compress_content / packed_info_data / WCDB_CT_message_content / WCDB_CT_source） | 微信按会话拆表，正常；`--accept` 后提交基线 |
+| 老表**增加列** | 停下，贴输出回 Mac 侧判断（可能是消息内容字段变了） |
+| 表**消失**、列**改名** | 停下，贴输出回 Mac 侧 |
+| 新增**非 `Msg_`** 表 | 停下，贴输出回 Mac 侧 |
+
+确认无害后：
+
+```powershell
+uv run python -m wechat_vault.schema_guard "W:\schema.json" --source win --accept
+git add src/wechat_vault/schema_baseline-win.json
+git commit -m "更新 Windows 表结构基线"
+git push origin master
+```
+
+回报要包含：`--check` 结果、Msg_ 表总数、导出会话/消息数、基线文件行数与 commit hash。
+
+这条检查只读 schema，不动数据、不影响打包格式。基线文件里只有表名和列名，不含任何聊天内容，
+可以提交进公开仓库。
 
 ## 3. 暂存包契约（必须严格按这个产出）
 
