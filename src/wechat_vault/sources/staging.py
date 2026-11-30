@@ -1,4 +1,4 @@
-"""Read the Windows staging package produced by HANDOFF-WINDOWS.md."""
+"""Read the staging package produced by the Windows exporters."""
 
 from __future__ import annotations
 

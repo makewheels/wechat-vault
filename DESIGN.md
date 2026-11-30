@@ -315,7 +315,7 @@ wechat-vault/
 | P1 | 新建 `wechat-vault` 实例、bucket、RAM、Infisical；`init` 建表 | 空表可读写，权限最小化验证 |
 | P2 | 导入 54 个 zip；Mac 全量（含公众号） | 85,281 条对得上；重跑不增行 |
 | P3 | 媒体管线（含视频解密）；抽样 100；全量分批 | 同 hash 只 1 个对象；ffprobe 可播；失败可重试 |
-| P4 | Windows 交接（见 HANDOFF-WINDOWS.md）；跨端去重 | 同 `msg_uid` 只 1 行 |
+| P4 | Windows 导出（见 windows/README.md）；跨端去重 | 同 `msg_uid` 只 1 行 |
 | P5 | launchd/Windows 定时；SQLite 导出 | 断网/重启后自动续传 |
 | P6 | 可选：多元索引 / 给 agent 的查询接口 | 按需 |
 
@@ -333,4 +333,4 @@ wechat-vault/
 
 - 视频解密路径先抽样 20 条验证；WeFlow 若返回加密容器，按 5.4 处理。
 - 费用确认：约 **10～12 元/月**，首月 12～15 元；确认后开 P1。
-- Windows 侧交接：见 [HANDOFF-WINDOWS.md](HANDOFF-WINDOWS.md)。
+- Windows 导出器：见 [windows/README.md](windows/README.md)。

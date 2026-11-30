@@ -5,14 +5,14 @@
 ## 文档
 
 - [DESIGN.md](DESIGN.md)：总体设计、表结构、去重规则、媒体解密、成本、实施阶段。
-- [HANDOFF-WINDOWS.md](HANDOFF-WINDOWS.md)：给 Windows 机器的 AI 的交接契约（暂存包格式、导出算法、验收）。
+- [windows/README.md](windows/README.md)：Windows 导出器的使用与验证。
 - [LICENSE](LICENSE)：MIT。
 
 ## 当前状态
 
 - 设计定稿（2026-11-22）：同一个微信号、Mac/Windows 都用 WeFlow、媒体全量（含视频解密）、新建 Tablestore 实例、全量会话含公众号。
 - Mac 侧 CLI 已实现：`init` / `import-staging` / `sync` / `media` / `verify` / `stats`，18 个单测通过。
-- Windows 侧按 `HANDOFF-WINDOWS.md` 产出暂存包；Mac 用 `import-staging` 入库。
+- Windows 侧用导出器产出暂存包（见 [windows/README.md](windows/README.md)）；Mac 用 `import-staging` 入库。
 - 云资源已存在（2026-11-24 实查）：Tablestore 实例和私有 OSS 均为 `wechat-vault`。应用凭据不含建表/删行权限；现有库导入无需跑 `init`。
 
 ## 微信表结构监控

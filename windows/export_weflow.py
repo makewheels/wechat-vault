@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Export WeChat chats from WeFlow's local HTTP API into the wechat-archive staging package.
 
-Implements the staging package contract in HANDOFF-WINDOWS.md section 3 with the standard
+Implements the Windows staging package contract with the standard
 library only. It talks to WeFlow on loopback, never reads the WeChat database, never edits
 WeFlow's configuration and never writes Tablestore.
 """
@@ -998,7 +998,7 @@ class Exporter:
 
 
 # ---------------------------------------------------------------------------
-# Package verification (acceptance checks from HANDOFF-WINDOWS.md section 8)
+# Package verification (staging package acceptance checks)
 # ---------------------------------------------------------------------------
 
 REQUIRED_FIELDS = ("schema_version", "conv_id", "talker", "msg_uid", "server_id", "local_id", "local_seq",

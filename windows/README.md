@@ -47,7 +47,7 @@ wechat-vault import-staging --dir W:\wechat-export-win --workers 16          # �
 
 # 旧路径：WeFlow HTTP API（export_weflow.py）
 
-从本机 WeFlow 的 HTTP API 导出暂存包，格式见上级 `HANDOFF-WINDOWS.md`；Mac 侧用 `wechat-vault import-staging` 入库。只用 Python 标准库，无需安装依赖。
+从本机 WeFlow 的 HTTP API 导出暂存包；Mac 侧用 `wechat-vault import-staging` 入库。只用 Python 标准库，无需安装依赖。
 
 ## 使用
 
