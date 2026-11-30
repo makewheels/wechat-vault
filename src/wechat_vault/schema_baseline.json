@@ -1944,6 +1944,25 @@
    "WCDB_CT_message_content INTEGER",
    "WCDB_CT_source INTEGER"
   ],
+  "Msg_996d4217dc7fc246d0ab7d9c4366e839": [
+   "local_id INTEGER",
+   "server_id INTEGER",
+   "local_type INTEGER",
+   "sort_seq INTEGER",
+   "real_sender_id INTEGER",
+   "create_time INTEGER",
+   "status INTEGER",
+   "upload_status INTEGER",
+   "download_status INTEGER",
+   "server_seq INTEGER",
+   "origin_source INTEGER",
+   "source TEXT",
+   "message_content TEXT",
+   "compress_content TEXT",
+   "packed_info_data BLOB",
+   "WCDB_CT_message_content INTEGER",
+   "WCDB_CT_source INTEGER"
+  ],
   "Msg_9b7cd5838a1f20564ee14fe32b9e6835": [
    "local_id INTEGER",
    "server_id INTEGER",
@@ -5089,6 +5108,25 @@
    "WCDB_CT_message_content INTEGER",
    "WCDB_CT_source INTEGER"
   ],
+  "Msg_753e9d1afe6d3f3c545b422138abc9b9": [
+   "local_id INTEGER",
+   "server_id INTEGER",
+   "local_type INTEGER",
+   "sort_seq INTEGER",
+   "real_sender_id INTEGER",
+   "create_time INTEGER",
+   "status INTEGER",
+   "upload_status INTEGER",
+   "download_status INTEGER",
+   "server_seq INTEGER",
+   "origin_source INTEGER",
+   "source TEXT",
+   "message_content TEXT",
+   "compress_content TEXT",
+   "packed_info_data BLOB",
+   "WCDB_CT_message_content INTEGER",
+   "WCDB_CT_source INTEGER"
+  ],
   "Msg_7813c75b5b100cd8b3a1da01ca8a80bb": [
    "local_id INTEGER",
    "server_id INTEGER",
@@ -6211,6 +6249,25 @@
    "WCDB_CT_source INTEGER"
   ],
   "Msg_bbd77223f28a8e84e40d32ba41cc37c8": [
+   "local_id INTEGER",
+   "server_id INTEGER",
+   "local_type INTEGER",
+   "sort_seq INTEGER",
+   "real_sender_id INTEGER",
+   "create_time INTEGER",
+   "status INTEGER",
+   "upload_status INTEGER",
+   "download_status INTEGER",
+   "server_seq INTEGER",
+   "origin_source INTEGER",
+   "source TEXT",
+   "message_content TEXT",
+   "compress_content TEXT",
+   "packed_info_data BLOB",
+   "WCDB_CT_message_content INTEGER",
+   "WCDB_CT_source INTEGER"
+  ],
+  "Msg_bc0de7c622f45c9bb46c7f3a74f6b2ec": [
    "local_id INTEGER",
    "server_id INTEGER",
    "local_type INTEGER",
