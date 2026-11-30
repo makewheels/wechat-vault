@@ -147,3 +147,18 @@ uv run ruff check src tests
 ## 成本量级
 
 按 54 个包实测 491 B/条、全量 100～150 万条估：Tablestore 约 1～3 元/月，OSS 35～43GB 约 4～6 元/月，合计约 **5～9 元/月**；首月含一次性写入约 6～10 元。以实际账单为准。
+
+## 非消息数据（朋友圈 / 收藏 / 表情 / 头像 / 设置）
+
+`export_snapshot.py` 只管聊天消息、会话、联系人。其余 18 个库用 `windows/extra_export.py` 补：
+
+```bash
+WECHAT_ACCOUNT_ID=... WECHAT_DEVICE_ID=... \
+  sh deploy/run-mac.sh uv run python windows/extra_export.py \
+  --db-storage <account>/db_storage --out /path/to/extra
+```
+
+覆盖 `sns`（朋友圈）、`favorite`（收藏）、`emoticon`、`head_image`、`general`、`bizchat`、`solitaire`，
+按库 → 表 输出 JSONL（blob 记长度、长文本截断 4000 字）。实测：60 张表 / 12,024 行 / 4.5 MB。
+
+原始加密库另有冷备：`oss://wechat-vault/raw/<wxid>/<日期>/db_storage.tar.gz`（需 WECHAT_DB_KEY 才能解）。
