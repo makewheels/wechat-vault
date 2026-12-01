@@ -22,7 +22,8 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import notify
+from . import notify, relay
+from .config import Config
 
 LOOKBACK_DAYS = 7
 
@@ -280,6 +281,12 @@ def main(argv: list[str] | None = None) -> int:
     if not args.dry_run:
         sent = notify.send_card(**success_card(summary, int(time.time() - started), host))
         log(f"[incremental] success notification {'sent' if sent else 'NOT sent'}")
+        try:
+            relayed = relay.relay_pending(Config.from_env(), args.source)
+            if relayed:
+                log(f"[incremental] relayed {relayed} other-device run(s)")
+        except Exception as exc:
+            log(f"[incremental] relay skipped: {type(exc).__name__} {exc}")
     return 0
 
 
