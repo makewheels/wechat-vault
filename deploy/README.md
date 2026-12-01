@@ -1,6 +1,6 @@
 # 部署
 
-两台机器每天各跑一次增量同步：Mac 每天 12:30、Windows 周一至周五 12:03（错开，避免同时写云端）：`python -m wechat_vault.incremental`。结果发飞书群通知（见下）。
+两台机器每天各跑一次增量同步：Mac 每天 11:30、Windows 周一至周五 12:03（错开，避免同时写云端）：`python -m wechat_vault.incremental`。结果发飞书群通知（见下）。
 
 流程：取云端该来源（`win` / `mac`）的水位（`wx_sync_state` 的最大 `last_create_time`），回溯 7 天，
 直读本机数据库导出这段时间的消息和媒体，再幂等合并到 Tablestore / OSS。已存在的消息按 `(conv_id, msg_uid)` 跳过，
@@ -12,7 +12,7 @@
 
 ## macOS launchd
 
-`launchd.plist.example` 是模板，每天 12:30（`StartCalendarInterval`，登录/加载时也会跑一次，幂等）：
+`launchd.plist.example` 是模板，每天 11:30（`StartCalendarInterval`，登录/加载时也会跑一次，幂等）：
 
 1. 确认 `uv` 与 `infisical` 在登录 shell 的 PATH 中（模板用 `zsh -lc`）。
 2. 建日志目录：`mkdir -p ~/Library/Logs/wechat-vault`。
