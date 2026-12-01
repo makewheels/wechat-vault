@@ -36,11 +36,6 @@ Unregister-ScheduledTask wechat-vault-incremental -Confirm:$false   # 卸载
 
 ## 结果通知（飞书）
 
-**跨机代发**：Windows 没有 `lark-cli`、也拿不到 `FEISHU_APP_SECRET`，它自己发不出卡片。
-所以 Mac 每次跑完会读 `manifests/<account_id>/win/incremental-latest.json`，发现 Windows 有新的 `completed_at`
-就替它发一张「· 代发」卡片（状态存 `~/.wechat-vault/relay-state.json`）。Windows 端不需要任何飞书凭据。
-
-
 每次同步结束，`incremental` 向飞书群「微信归档同步通知」发一条消息：成功时汇总导出/新增/已存在消息数和媒体上传数、耗时；失败时给出来源、主机、错误类型。
 `--dry-run` 不发成功消息；`--no-notify-failure` 只关闭失败消息（Windows 包装脚本重试时，只有最后一次尝试才报失败）；`--test-notify` 发测试消息。
 `notify.py` 优先用开放平台 API（`FEISHU_APP_ID` + `FEISHU_APP_SECRET` + `FEISHU_CHAT_ID`），否则用已登录机器人的 `lark-cli`（只需 `FEISHU_CHAT_ID`）。
