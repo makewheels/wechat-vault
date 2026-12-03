@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 BASELINE_DIR = Path(__file__).parent
@@ -36,8 +37,29 @@ def save(schema: dict, path: Path | None = None, source: str = "mac") -> Path:
 
 
 def compare(baseline: dict, current: dict) -> dict:
-    """返回 {added_tables, removed_tables, column_changes: [(db, table, 说明)]}。"""
+    """比较字段结构；会话消息表的正常增减不算结构变化。"""
     added, removed, columns = [], [], []
+
+    def message_family(db):
+        # 普通消息和公众号消息分别比较，不混用两个表族的字段模板。
+        match = re.fullmatch(r"message/((?:biz_)?message)_\d+\.db", db)
+        return match.group(1) if match else None
+
+    def is_message_table(db, table):
+        return message_family(db) is not None and table.startswith("Msg_")
+
+    def column_diff(db, table, old, new):
+        for col in sorted(new - old):
+            columns.append(f"{db}/{table} 新增列 {col}")
+        for col in sorted(old - new):
+            columns.append(f"{db}/{table} 少了列 {col}")
+
+    message_shapes = {}
+    for db, tables in baseline.items():
+        for table, fields in tables.items():
+            if is_message_table(db, table):
+                message_shapes.setdefault(message_family(db), set()).add(frozenset(fields))
+
     for db, tables in sorted(current.items()):
         base_tables = baseline.get(db)
         if base_tables is None:
@@ -45,16 +67,24 @@ def compare(baseline: dict, current: dict) -> dict:
             continue
         for table in sorted(tables):
             if table not in base_tables:
+                if is_message_table(db, table):
+                    shapes = message_shapes.get(message_family(db), set())
+                    new = frozenset(tables[table])
+                    if new in shapes:
+                        continue
+                    if shapes:
+                        # 新会话也要检查字段，不能直接忽略全部 Msg_*。
+                        old = min(shapes, key=lambda s: (len(s ^ new), tuple(sorted(s))))
+                        column_diff(db, table, old, new)
+                        continue
                 added.append(f"{db}/{table}（新表）")
                 continue
             old = set(base_tables[table])
             new = set(tables[table])
-            for col in sorted(new - old):
-                columns.append(f"{db}/{table} 新增列 {col}")
-            for col in sorted(old - new):
-                columns.append(f"{db}/{table} 少了列 {col}")
+            column_diff(db, table, old, new)
         for table in sorted(set(base_tables) - set(tables)):
-            removed.append(f"{db}/{table}（表消失）")
+            if not is_message_table(db, table):
+                removed.append(f"{db}/{table}（表消失）")
     for db in sorted(set(baseline) - set(current)):
         removed.append(f"{db}（库消失）")
     changed = bool(added or removed or columns)
@@ -75,7 +105,6 @@ def summary_lines(diff: dict, limit: int = 8) -> list[str]:
 def _main(argv=None):
     """给 Windows 侧用的独立入口：核对导出时生成的 schema.json。"""
     import argparse
-    import sys
 
     parser = argparse.ArgumentParser(description="核对微信表结构是否和基线一致")
     parser.add_argument("schema", type=Path, help="导出目录里的 schema.json")
