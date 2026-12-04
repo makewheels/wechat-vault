@@ -28,7 +28,11 @@ $Proxies = @(
     $client = [Net.Sockets.TcpClient]::new()
     try { $client.ConnectAsync($_.Host, $_.Port).Wait(3000) -and $client.Connected } catch { $false } finally { $client.Dispose() }
 }
-if (-not $Proxies) { Write-Log 'FAILED: no proxy reachable'; exit 3 }
+if (-not $Proxies) {
+    Write-Log 'FAILED: no proxy reachable'
+    Send-Alert '微信备份失败：Windows' '没有可用代理，本次备份未执行。'
+    exit 3
+}
 
 function Use-Proxy($Proxy) {
     $env:HTTPS_PROXY = $env:HTTP_PROXY = "http://$($Proxy.Host):$($Proxy.Port)"
@@ -39,6 +43,15 @@ $env:INFISICAL_DOMAIN = 'https://secrets.a4.fit'  # self-hosted; default would b
 # Long-lived read-only service token: a expired interactive session silently breaks the backup.
 $TokenFile = Join-Path $env:LOCALAPPDATA 'wechat-vault\infisical.token'
 $Token = if (Test-Path $TokenFile) { (Get-Content $TokenFile -Raw).Trim() } else { '' }
+
+function Send-Alert([string] $Title, [string] $Body) {
+    # Independent of Infisical: the usual failure is that secrets cannot be read.
+    $alert = Join-Path $PSScriptRoot 'alert.py'
+    if (Test-Path $alert) {
+        uv run python $alert $Title $Body 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) { Write-Log '[run-windows] alert delivery failed' }
+    }
+}
 
 function Import-Secrets([string] $Path) {
     if (-not $Token) { Write-Log 'FAILED: missing Infisical service token'; return $false }
@@ -58,12 +71,14 @@ foreach ($proxy in $Proxies) {
     }
     Set-Location $Repo
     $env:PYTHONIOENCODING = 'utf-8'
-    $notify = if ($proxy -eq $Proxies[-1]) { @() } else { @('--no-notify-failure') }  # only the last attempt reports a failure
-    uv run --system-certs --offline python -u -m wechat_vault.incremental --account-root $AccountRoot --source win @notify @Extra 2>&1 |
+    uv run --system-certs --offline python -u -m wechat_vault.incremental --account-root $AccountRoot --source win --no-notify-failure @Extra 2>&1 |
         ForEach-Object { "$_" } | Add-Content -Encoding utf8 $Log
     $code = $LASTEXITCODE
     if ($code -eq 0) { break }
     Write-Log "[run-windows] exit $code; trying the next proxy"
 }
 Write-Log "[run-windows] finished with exit $code"
+if ($code -ne 0) {
+    Send-Alert '微信备份失败：Windows' "退出码 $code。日志：%LOCALAPPDATA%\wechat-vault\logs"
+}
 exit $code
