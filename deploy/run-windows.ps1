@@ -35,8 +35,14 @@ function Use-Proxy($Proxy) {
     $env:NO_PROXY = 'localhost,127.0.0.1'
 }
 
+$env:INFISICAL_DOMAIN = 'https://secrets.a4.fit'  # self-hosted; default would be US cloud
+# Long-lived read-only service token: a expired interactive session silently breaks the backup.
+$TokenFile = Join-Path $env:LOCALAPPDATA 'wechat-vault\infisical.token'
+$Token = if (Test-Path $TokenFile) { (Get-Content $TokenFile -Raw).Trim() } else { '' }
+
 function Import-Secrets([string] $Path) {
-    $json = infisical export --projectId $ProjectId --env dev --path $Path --format json 2>$null
+    if (-not $Token) { Write-Log 'FAILED: missing Infisical service token'; return $false }
+    $json = infisical export --token $Token --env dev --path $Path --format json 2>$null
     if ($LASTEXITCODE -ne 0 -or -not $json) { return $false }
     foreach ($item in ($json | ConvertFrom-Json)) { Set-Item "env:$($item.key)" $item.value }
     return $true
