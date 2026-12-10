@@ -1564,6 +1564,25 @@
    "WCDB_CT_message_content INTEGER",
    "WCDB_CT_source INTEGER"
   ],
+  "Msg_7cd0451765c7ec4903ace8c47c1403ba": [
+   "local_id INTEGER",
+   "server_id INTEGER",
+   "local_type INTEGER",
+   "sort_seq INTEGER",
+   "real_sender_id INTEGER",
+   "create_time INTEGER",
+   "status INTEGER",
+   "upload_status INTEGER",
+   "download_status INTEGER",
+   "server_seq INTEGER",
+   "origin_source INTEGER",
+   "source TEXT",
+   "message_content TEXT",
+   "compress_content TEXT",
+   "packed_info_data BLOB",
+   "WCDB_CT_message_content INTEGER",
+   "WCDB_CT_source INTEGER"
+  ],
   "Msg_7cd65bc9dd09b45e055632d94bf60824": [
    "local_id INTEGER",
    "server_id INTEGER",
@@ -4367,6 +4386,25 @@
    "WCDB_CT_message_content INTEGER",
    "WCDB_CT_source INTEGER"
   ],
+  "Msg_257b472feeec684aff989cb31a9549f8": [
+   "local_id INTEGER",
+   "server_id INTEGER",
+   "local_type INTEGER",
+   "sort_seq INTEGER",
+   "real_sender_id INTEGER",
+   "create_time INTEGER",
+   "status INTEGER",
+   "upload_status INTEGER",
+   "download_status INTEGER",
+   "server_seq INTEGER",
+   "origin_source INTEGER",
+   "source TEXT",
+   "message_content TEXT",
+   "compress_content TEXT",
+   "packed_info_data BLOB",
+   "WCDB_CT_message_content INTEGER",
+   "WCDB_CT_source INTEGER"
+  ],
   "Msg_2e2e9c194308b824a2c067c68a3d2898": [
    "local_id INTEGER",
    "server_id INTEGER",
@@ -4748,6 +4786,25 @@
    "WCDB_CT_source INTEGER"
   ],
   "Msg_56ce83207a13d148a0661c9fc8bbe85f": [
+   "local_id INTEGER",
+   "server_id INTEGER",
+   "local_type INTEGER",
+   "sort_seq INTEGER",
+   "real_sender_id INTEGER",
+   "create_time INTEGER",
+   "status INTEGER",
+   "upload_status INTEGER",
+   "download_status INTEGER",
+   "server_seq INTEGER",
+   "origin_source INTEGER",
+   "source TEXT",
+   "message_content TEXT",
+   "compress_content TEXT",
+   "packed_info_data BLOB",
+   "WCDB_CT_message_content INTEGER",
+   "WCDB_CT_source INTEGER"
+  ],
+  "Msg_572baead15f9e72febd6e82eab9380b5": [
    "local_id INTEGER",
    "server_id INTEGER",
    "local_type INTEGER",
@@ -6058,6 +6115,25 @@
    "WCDB_CT_message_content INTEGER",
    "WCDB_CT_source INTEGER"
   ],
+  "Msg_ad42a8a9a686bf90b8dcd9e40febb99f": [
+   "local_id INTEGER",
+   "server_id INTEGER",
+   "local_type INTEGER",
+   "sort_seq INTEGER",
+   "real_sender_id INTEGER",
+   "create_time INTEGER",
+   "status INTEGER",
+   "upload_status INTEGER",
+   "download_status INTEGER",
+   "server_seq INTEGER",
+   "origin_source INTEGER",
+   "source TEXT",
+   "message_content TEXT",
+   "compress_content TEXT",
+   "packed_info_data BLOB",
+   "WCDB_CT_message_content INTEGER",
+   "WCDB_CT_source INTEGER"
+  ],
   "Msg_af6331ff2c234cefc7ab923031d0a503": [
    "local_id INTEGER",
    "server_id INTEGER",
@@ -6875,6 +6951,25 @@
    "WCDB_CT_message_content INTEGER",
    "WCDB_CT_source INTEGER"
   ],
+  "Msg_e3d46024b038fb79dd5bcbbeb0866272": [
+   "local_id INTEGER",
+   "server_id INTEGER",
+   "local_type INTEGER",
+   "sort_seq INTEGER",
+   "real_sender_id INTEGER",
+   "create_time INTEGER",
+   "status INTEGER",
+   "upload_status INTEGER",
+   "download_status INTEGER",
+   "server_seq INTEGER",
+   "origin_source INTEGER",
+   "source TEXT",
+   "message_content TEXT",
+   "compress_content TEXT",
+   "packed_info_data BLOB",
+   "WCDB_CT_message_content INTEGER",
+   "WCDB_CT_source INTEGER"
+  ],
   "Msg_e496de698298274dcfea44a63631debc": [
    "local_id INTEGER",
    "server_id INTEGER",
@@ -6933,6 +7028,25 @@
    "WCDB_CT_source INTEGER"
   ],
   "Msg_e74ff08c9edf16d7ed25b9e546946f5f": [
+   "local_id INTEGER",
+   "server_id INTEGER",
+   "local_type INTEGER",
+   "sort_seq INTEGER",
+   "real_sender_id INTEGER",
+   "create_time INTEGER",
+   "status INTEGER",
+   "upload_status INTEGER",
+   "download_status INTEGER",
+   "server_seq INTEGER",
+   "origin_source INTEGER",
+   "source TEXT",
+   "message_content TEXT",
+   "compress_content TEXT",
+   "packed_info_data BLOB",
+   "WCDB_CT_message_content INTEGER",
+   "WCDB_CT_source INTEGER"
+  ],
+  "Msg_e90eb2ef1ba0ede60bb1bc172d190ca8": [
    "local_id INTEGER",
    "server_id INTEGER",
    "local_type INTEGER",
@@ -40893,6 +41007,12 @@
   "SessionNoContactInfoTable": [
    "username TEXT",
    "session_title TEXT"
+  ],
+  "SessionRedTipsTable": [
+   "username TEXT",
+   "type INTEGER",
+   "msg_svr_id INTEGER",
+   "create_time INTEGER"
   ],
   "SessionTable": [
    "username TEXT",
