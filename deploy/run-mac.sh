@@ -22,6 +22,19 @@ if [ ! -r "$token_file" ]; then
 fi
 export INFISICAL_TOKEN=$(cat "$token_file")
 
+# 每 3 天才真正同步一次（省表格存储的外网流量）。
+# launchd 仍每天 11:30 触发，间隔不够就直接退出——手动补跑用 WECHAT_FORCE=1 绕过。
+stamp=$HOME/.config/wechat-vault/last-success
+gap_hours=${WECHAT_MIN_GAP_HOURS:-60}
+if [ "${WECHAT_FORCE:-0}" != "1" ] && [ -f "$stamp" ] && [ -n "$(echo " $* " | grep -o 'wechat_vault.incremental')" ]; then
+  last=$(stat -f %m "$stamp" 2>/dev/null || echo 0)
+  now=$(date +%s)
+  if [ "$last" -gt 0 ] && [ $((now - last)) -lt $((gap_hours * 3600)) ]; then
+    echo "$(date '+%F %T') [run-mac] 跳过：距上次成功 $(((now - last) / 3600)) 小时（< ${gap_hours}）" >>"$HOME/Library/Logs/wechat-vault/out.log"
+    exit 0
+  fi
+fi
+
 set +e
 # --no-notify-failure 只有 incremental 认；其它子命令（stats/verify）带上会直接报错。
 flag=
@@ -31,6 +44,12 @@ infisical run --token="$INFISICAL_TOKEN" --env=dev --path=/wechat-vault -- \
   "$@" $flag
 code=$?
 set -e
+
+# 只有真正跑完 incremental 才刷新「上次成功」时间戳，其它子命令不算
+if [ "$code" -eq 0 ] && echo " $* " | grep -q 'wechat_vault.incremental'; then
+  mkdir -p "$(dirname "$stamp")"
+  touch "$stamp"
+fi
 
 if [ "$code" -ne 0 ]; then
   echo "backup failed with exit $code" >&2

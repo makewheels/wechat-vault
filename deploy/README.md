@@ -1,6 +1,6 @@
 # 部署
 
-两台机器每天各跑一次增量同步：Mac 每天 11:30、Windows 周一至周五 12:03（错开，避免同时写云端）：`python -m wechat_vault.incremental`。结果发飞书群通知（见下）。
+两台机器的增量同步：Mac **每 3 天**一次（launchd 仍每天 11:30 触发，wrapper 判断距上次成功不足 60 小时就跳过；`WECHAT_FORCE=1` 可强制补跑），Windows 周一至周五 12:03（错开，避免同时写云端）：`python -m wechat_vault.incremental`。结果发飞书群通知（见下）。
 
 流程：取云端该来源（`win` / `mac`）的水位（`wx_sync_state` 的最大 `last_create_time`），回溯 7 天，
 直读本机数据库导出这段时间的消息和媒体，再幂等合并到 Tablestore / OSS。已存在的消息按 `(conv_id, msg_uid)` 跳过，
