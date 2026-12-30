@@ -1,6 +1,6 @@
 # Registers the weekday (Mon-Fri) incremental sync as a Task Scheduler job for the current user (runs while logged on:
 # the Infisical CLI login is per user; StartWhenAvailable runs a missed job once the machine is back).
-param([string] $At = '11:35', [string] $TaskName = 'wechat-vault-incremental')
+param([string] $At = '09:05', [string] $TaskName = 'wechat-vault-incremental')
 
 $script = Join-Path $PSScriptRoot 'run-windows.ps1'
 $action = New-ScheduledTaskAction -Execute 'conhost.exe' `

@@ -23,7 +23,7 @@ fi
 export INFISICAL_TOKEN=$(cat "$token_file")
 
 # 每 3 天才真正同步一次（省表格存储的外网流量）。
-# launchd 仍每天 11:30 触发，间隔不够就直接退出——手动补跑用 WECHAT_FORCE=1 绕过。
+# launchd 仍每天 09:00 触发，间隔不够就直接退出——手动补跑用 WECHAT_FORCE=1 绕过。
 stamp=$HOME/.config/wechat-vault/last-success
 gap_hours=${WECHAT_MIN_GAP_HOURS:-60}
 if [ "${WECHAT_FORCE:-0}" != "1" ] && [ -f "$stamp" ] && [ -n "$(echo " $* " | grep -o 'wechat_vault.incremental')" ]; then

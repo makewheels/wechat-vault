@@ -69,7 +69,7 @@ sh deploy/run-mac.sh uv run python -m wechat_vault.dedupe
 
 `python -m wechat_vault.incremental --account-root <账号目录> --source win|mac`：以云端水位回溯 7 天，
 直读本机库导出消息+媒体并幂等合并。Windows 用 `deploy/run-windows.ps1` + `deploy/register-windows-task.ps1`
-（任务计划，周一至周五 11:35），Mac 用 `deploy/launchd.plist.example`（每天 11:30 触发，距上次成功不足 60 小时跳过）；失败发飞书通知。详见 `deploy/README.md`。
+（任务计划，周一至周五 09:05），Mac 用 `deploy/launchd.plist.example`（每天 09:00 触发，距上次成功不足 60 小时跳过）；失败发飞书通知。详见 `deploy/README.md`。
 
 ## 云端格式与去重
 

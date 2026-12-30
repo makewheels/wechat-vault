@@ -1,6 +1,6 @@
 # 部署
 
-两台机器的增量同步：Mac **每 3 天**一次（launchd 仍每天 11:30 触发，wrapper 判断距上次成功不足 60 小时就跳过；`WECHAT_FORCE=1` 可强制补跑），Windows 周一至周五 11:35（错开，避免同时写云端）：`python -m wechat_vault.incremental`。结果发飞书群通知（见下）。
+两台机器的增量同步：Mac **每 3 天**一次（launchd 仍每天 09:00 触发，wrapper 判断距上次成功不足 60 小时就跳过；`WECHAT_FORCE=1` 可强制补跑），Windows 周一至周五 09:05（错开，避免同时写云端）：`python -m wechat_vault.incremental`。结果发飞书群通知（见下）。
 
 流程：取云端该来源（`win` / `mac`）的水位（`wx_sync_state` 的最大 `last_create_time`），回溯 7 天，
 直读本机数据库导出这段时间的消息和媒体，再幂等合并到 Tablestore / OSS。已存在的消息按 `(conv_id, msg_uid)` 跳过，
@@ -12,7 +12,7 @@
 
 ## macOS launchd
 
-`launchd.plist.example` 是模板，每天 11:30（`StartCalendarInterval`，登录/加载时也会跑一次，幂等）：
+`launchd.plist.example` 是模板，每天 09:00（`StartCalendarInterval`，登录/加载时也会跑一次，幂等）：
 
 1. 确认 `uv` 与 `infisical` 在登录 shell 的 PATH 中（模板用 `zsh -lc`）。
 2. 建日志目录：`mkdir -p ~/Library/Logs/wechat-vault`。
@@ -25,11 +25,11 @@
 
 - `run-windows.ps1`：从 Infisical 读取云端凭据和本机设备密钥（仅进当前进程环境变量），自动选可连通的代理（北京 → 中继），
   跑增量同步，日志在 `%LOCALAPPDATA%\wechat-vault\logs\incremental-YYYYMMDD.log`（保留 30 天）。多余参数原样传给 `incremental`。
-- `register-windows-task.ps1`：注册任务 `wechat-vault-incremental`，默认周一至周五 11:35（`-At HH:mm` 可改），仅当前用户登录时运行
+- `register-windows-task.ps1`：注册任务 `wechat-vault-incremental`，默认周一至周五 09:05（`-At HH:mm` 可改），仅当前用户登录时运行
   （Infisical CLI 登录按用户保存），错过的会在开机后补跑，上一次未结束则忽略新实例。
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File deploy\register-windows-task.ps1 [-At 11:35]
+powershell -ExecutionPolicy Bypass -File deploy\register-windows-task.ps1 [-At 09:05]
 Start-ScheduledTask wechat-vault-incremental     # 手动触发
 Unregister-ScheduledTask wechat-vault-incremental -Confirm:$false   # 卸载
 ```
