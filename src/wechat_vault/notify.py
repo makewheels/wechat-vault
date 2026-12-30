@@ -1,4 +1,4 @@
-"""Failure notifications to a Feishu group.
+"""Backup notifications to a Feishu group.
 
 Two ways to send, picked from what the environment provides:
 - Open API: FEISHU_APP_ID + FEISHU_APP_SECRET + FEISHU_CHAT_ID (works on any machine);
@@ -13,9 +13,13 @@ import json
 import os
 import shutil
 import subprocess
-import time
 import urllib.request
+from collections import Counter
+from collections.abc import Callable
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+from .model import Message
 
 BASE_URL = "https://open.feishu.cn"
 
@@ -92,7 +96,7 @@ def build_card(title: str, color: str, fields: list[tuple[str, str]], body: str 
         elements += [{"tag": "hr"}, {"tag": "div", "text": {"tag": "lark_md", "content": body}}]
     elements.append({
         "tag": "note",
-        "elements": [{"tag": "plain_text", "content": f"发送时间 {time.strftime('%Y-%m-%d %H:%M:%S')}"}],
+        "elements": [{"tag": "plain_text", "content": f"发送时间（北京时间）{datetime.now(BEIJING):%Y-%m-%d %H:%M:%S}"}],
     })
     return {
         "config": {"wide_screen_mode": True},
@@ -103,3 +107,47 @@ def build_card(title: str, color: str, fields: list[tuple[str, str]], body: str 
 
 def send_card(title: str, color: str, fields: list[tuple[str, str]], body: str = "") -> bool:
     return _deliver("interactive", json.dumps(build_card(title, color, fields, body), ensure_ascii=False))
+
+
+BEIJING = timezone(timedelta(hours=8))
+KINDS = {"text": "文字", "image": "图片", "voice": "语音", "video": "视频",
+         "emoji": "表情", "system": "系统消息", "app": "应用消息"}
+TOPICS = {"开会": "会议安排", "吃饭": "用餐", "早安": "日常问候", "晚安": "日常问候"}
+
+
+class WriteDetails:
+    """Only keep aggregate labels and one redacted example in memory."""
+
+    def __init__(self, classify: Callable[[str], str]):
+        self.classify = classify
+        self.chats = Counter()
+        self.kinds = Counter()
+        self.example = ""
+        self.rank = None
+
+    def add(self, message: Message) -> None:
+        session = self.classify(message.talker) if message.talker else None
+        chat = {"single": "私聊", "group": "群聊"}.get(session, "其他会话")
+        kind = KINDS.get(message.kind, "其他")
+        self.chats[chat] += 1
+        self.kinds[kind] += 1
+        rank = (session == "single", session == "group", message.create_time)
+        if self.rank and rank <= self.rank:
+            return
+        if message.create_time <= 0 or message.kind == "system" or kind == "其他":
+            return
+        try:
+            when = datetime.fromtimestamp(message.create_time, BEIJING)
+        except (OverflowError, OSError, ValueError):
+            return
+        direction = "发出" if message.is_send else "收到"
+        topic = ""
+        if message.kind == "text":
+            topic = next((f"（{label}）" for key, label in TOPICS.items() if key in (message.text or "")), "")
+        self.rank = rank
+        self.example = f"本次写入示例（北京时间） {when:%Y-%m-%d %H:%M:%S} · {chat} · {direction} · {kind}{topic}"
+
+    def render(self) -> str:
+        lines = [" · ".join(f"{key} {n}" for key, n in counts.items())
+                 for counts in (self.chats, self.kinds)]
+        return "\n".join(filter(None, [*lines, self.example]))

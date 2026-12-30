@@ -17,6 +17,7 @@ import json
 import os
 import sys
 import urllib.request
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 BASE = "https://open.feishu.cn"
@@ -72,13 +73,14 @@ def send(title: str, body: str) -> bool:
     ).get("tenant_access_token", "")
     if not token:
         return False
+    now = datetime.now(timezone(timedelta(hours=8)))
     card = {
         "config": {"wide_screen_mode": True},
         "header": {"template": "red", "title": {"tag": "plain_text", "content": title}},
         "elements": [
             {"tag": "div", "text": {"tag": "lark_md", "content": body}},
             {"tag": "hr"},
-            {"tag": "note", "elements": [{"tag": "plain_text", "content": "微信备份 · 自动告警"}]},
+            {"tag": "note", "elements": [{"tag": "plain_text", "content": f"发送时间（北京时间）{now:%Y-%m-%d %H:%M:%S}"}]},
         ],
     }
     result = _post(

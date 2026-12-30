@@ -144,6 +144,7 @@ def run(args: argparse.Namespace) -> dict:
             with ThreadPoolExecutor(max_workers=8) as pool:
                 list(pool.map(lambda chunk: store.put_contacts(manifest["account_id"], chunk), chunks))
 
+        details = notify.WriteDetails(es.ew.classify_session)
         result = import_staging(
             StagingPackage(out),
             None if args.dry_run else store,
@@ -154,6 +155,7 @@ def run(args: argparse.Namespace) -> dict:
             workers=args.workers,
             identities_since=since or None,
             log=log,
+            on_insert=details.add,
         )
     log(f"[incremental] import result {result}")
     if result["errors"]:
@@ -183,6 +185,7 @@ def run(args: argparse.Namespace) -> dict:
             json.dumps(summary).encode(),
             headers={"Content-Type": "application/json"},
         )
+    summary["notice"] = details.render()
     return summary
 
 
@@ -205,50 +208,33 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-SOURCE_LABELS = {"win": "Windows", "mac": "Mac"}
+SOURCE_LABELS = {"win": "办公 Windows", "mac": "个人 Mac mini"}
 
 
-def success_card(summary: dict, seconds: int, host: str) -> dict:
-    result, exported = summary["import"], summary["export"]
-    since = time.strftime("%Y-%m-%d %H:%M", time.localtime(summary["since"])) if summary["since"] else "全量"
+def success_card(summary: dict, seconds: int, host: str) -> dict | None:
+    result = summary["import"]
+    written = result["written"]
+    warnings = []
+    if (summary.get("schema") or {}).get("changed"):
+        warnings.append("微信表结构有变化，可能影响解析，请检查本机日志。")
+    for key, label in [("media_missing", "媒体缺失"), ("media_invalid", "媒体校验未通过")]:
+        if result.get(key):
+            warnings.append(f"{label} {result[key]} 个")
+    if not written and not warnings:
+        return None
     return {
-        "title": f"✅ 微信归档同步成功 · {SOURCE_LABELS[summary['source']]}",
-        "color": "green",
-        "fields": [
-            ("主机", host),
-            ("耗时", f"{seconds} 秒"),
-            ("同步起点", since),
-            ("导出会话", str(exported["sessions"])),
-            ("导出消息", str(exported["messages"])),
-            ("导出媒体", str(exported["media_files"])),
-            ("新增消息", str(result["written"])),
-            ("已存在（跳过）", str(result["duplicates"])),
-            ("媒体新上传", str(result["media_uploaded"])),
-            ("媒体已存在", str(result["media_present"])),
-            ("微信表结构", "⚠️ 有变化" if (summary.get("schema") or {}).get("changed") else "无变化"),
-        ],
-        "body": _schema_body(summary) + (f"\n\n媒体缺失 {result['media_missing']} 个" if result["media_missing"] else ""),
+        "title": f"微信聊天记录｜{SOURCE_LABELS[summary['source']]}｜新增 {written} 条",
+        "color": "orange" if warnings else "green",
+        "fields": [("新增消息", f"{written} 条"), ("上传媒体", f"{result.get('media_uploaded', 0)} 个"), ("耗时", f"{seconds} 秒")],
+        "body": "\n".join(filter(None, [summary.get("notice"), *warnings])),
     }
-
-
-def _schema_body(summary: dict) -> str:
-    from . import schema_guard
-
-    diff = summary.get("schema") or {}
-    if not diff.get("changed"):
-        return ""
-    lines = schema_guard.summary_lines(diff)
-    return ("**微信表结构变了**（备份不受影响，但可能影响解析）\n"
-            + "\n".join(lines)
-            + "\n\n确认无害后运行一次 `--accept-schema` 更新基线；有影响的话要改代码。")
 
 
 def failure_card(source: str, host: str, message: str) -> dict:
     return {
-        "title": f"❌ 微信归档同步失败 · {SOURCE_LABELS[source]}",
+        "title": f"微信聊天记录｜{SOURCE_LABELS[source]}｜失败",
         "color": "red",
-        "fields": [("主机", host), ("来源", source)],
-        "body": f"**错误**\n{message}\n\n详见本机日志；下次计划时间会自动重试。",
+        "fields": [("备份状态", "失败，请查看本机日志")],
     }
 
 
@@ -257,7 +243,7 @@ def main(argv: list[str] | None = None) -> int:
     host = socket.gethostname()
     if args.test_notify:
         ok = notify.send_card(f"🔔 微信归档同步通知测试 · {SOURCE_LABELS[args.source]}", "blue",
-                              [("主机", host), ("来源", args.source)])
+                              [("设备", SOURCE_LABELS[args.source])])
         log(f"[incremental] test notification {'sent' if ok else 'NOT sent'}")
         return 0 if ok else 1
     started = time.time()
@@ -278,7 +264,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     log("[incremental] done")
     if not args.dry_run:
-        sent = notify.send_card(**success_card(summary, int(time.time() - started), host))
+        card = success_card(summary, int(time.time() - started), host)
+        if card is None:
+            return 0
+        sent = notify.send_card(**card)
         log(f"[incremental] success notification {'sent' if sent else 'NOT sent'}")
     return 0
 

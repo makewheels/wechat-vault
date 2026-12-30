@@ -32,6 +32,7 @@ def import_staging(
     workers: int = 1,
     identities_since: int | None = None,
     log: Callable[[str], None] = print,
+    on_insert: Callable[[Message], None] | None = None,
 ) -> dict[str, int]:
     manifest = package.manifest
     source = str(manifest.get("source") or "win")
@@ -101,7 +102,7 @@ def import_staging(
 
     def drain(keep: int) -> None:
         while len(pending) > max(keep, 0):
-            done_message, future, batch_size = pending.popleft()
+            done_message, future, batch_size, rows = pending.popleft()
             try:
                 inserted = future.result()
             except Exception as exc:  # keep going; one bad row must not abort a 1M-row import
@@ -111,7 +112,13 @@ def import_staging(
             if isinstance(inserted, list):
                 stats["written"] += sum(inserted)
                 stats["duplicates"] += len(inserted) - sum(inserted)
+                if on_insert and rows:
+                    for row, added in zip(rows, inserted, strict=True):
+                        if added:
+                            on_insert(row)
             else:
+                if on_insert and inserted:
+                    on_insert(done_message)
                 stats["written" if inserted else "duplicates"] += 1
 
     # Reuse the stored order key for a message already present on another device.
@@ -158,7 +165,7 @@ def import_staging(
         if text_only and already_known and hasattr(store, "put_message_variants"):
             variants.append((message, known[1]))
             if len(variants) >= 200:
-                pending.append((message, pool.submit(store.put_message_variants, variants), len(variants)))
+                pending.append((message, pool.submit(store.put_message_variants, variants), len(variants), None))
                 variants = []
             if len(pending) >= workers * 8:
                 drain(workers * 4)
@@ -166,21 +173,21 @@ def import_staging(
         if no_media and use_batches:
             batch.append(message)
             if len(batch) >= 200:
-                pending.append((message, pool.submit(store.put_messages, batch), len(batch)))
+                pending.append((message, pool.submit(store.put_messages, batch), len(batch), batch))
                 batch = []
         else:
             if not no_media:
                 assert oss is not None
-            pending.append((message, pool.submit(process, message), 1))
+            pending.append((message, pool.submit(process, message), 1, None))
         if len(pending) >= workers * 8:
             drain(workers * 4)
         if stats["messages"] % 5000 == 0:
             log(f"[import] {stats['messages']} messages, {stats['written']} written")
 
     if batch:
-        pending.append((batch[-1], pool.submit(store.put_messages, batch), len(batch)))
+        pending.append((batch[-1], pool.submit(store.put_messages, batch), len(batch), batch))
     if variants:
-        pending.append((variants[-1][0], pool.submit(store.put_message_variants, variants), len(variants)))
+        pending.append((variants[-1][0], pool.submit(store.put_message_variants, variants), len(variants), None))
     drain(0)
     if pool is not None:
         pool.shutdown()

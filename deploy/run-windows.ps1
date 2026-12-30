@@ -20,6 +20,15 @@ Get-ChildItem $LogDir -Filter 'incremental-*.log' | Where-Object { $_.LastWriteT
 
 function Write-Log([string] $Text) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $Text" | Add-Content -Encoding utf8 $Log }
 
+function Send-Alert([string] $Title, [string] $Body) {
+    # Independent of Infisical: the usual failure is that secrets cannot be read.
+    $alert = Join-Path $PSScriptRoot 'alert.py'
+    if (Test-Path $alert) {
+        uv run python $alert $Title $Body 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) { Write-Log '[run-windows] alert delivery failed' }
+    }
+}
+
 # Proxies in preference order; a proxy is used only when its port accepts connections.
 $Proxies = @(
     @{ Name = 'beijing'; Host = '125.35.57.17'; Port = 80 },
@@ -30,7 +39,7 @@ $Proxies = @(
 }
 if (-not $Proxies) {
     Write-Log 'FAILED: no proxy reachable'
-    Send-Alert '微信备份失败：Windows' '没有可用代理，本次备份未执行。'
+    Send-Alert '微信聊天记录｜办公 Windows｜失败' '没有可用代理，本次备份未执行。'
     exit 3
 }
 
@@ -43,15 +52,6 @@ $env:INFISICAL_DOMAIN = 'https://secrets.a4.fit'  # self-hosted; default would b
 # Long-lived read-only service token: a expired interactive session silently breaks the backup.
 $TokenFile = Join-Path $env:LOCALAPPDATA 'wechat-vault\infisical.token'
 $Token = if (Test-Path $TokenFile) { (Get-Content $TokenFile -Raw).Trim() } else { '' }
-
-function Send-Alert([string] $Title, [string] $Body) {
-    # Independent of Infisical: the usual failure is that secrets cannot be read.
-    $alert = Join-Path $PSScriptRoot 'alert.py'
-    if (Test-Path $alert) {
-        uv run python $alert $Title $Body 2>&1 | Out-Null
-        if ($LASTEXITCODE -ne 0) { Write-Log '[run-windows] alert delivery failed' }
-    }
-}
 
 function Import-Secrets([string] $Path) {
     if (-not $Token) { Write-Log 'FAILED: missing Infisical service token'; return $false }
@@ -79,6 +79,6 @@ foreach ($proxy in $Proxies) {
 }
 Write-Log "[run-windows] finished with exit $code"
 if ($code -ne 0) {
-    Send-Alert '微信备份失败：Windows' "退出码 $code。日志：%LOCALAPPDATA%\wechat-vault\logs"
+    Send-Alert '微信聊天记录｜办公 Windows｜失败' "退出码 $code。日志：%LOCALAPPDATA%\wechat-vault\logs"
 }
 exit $code

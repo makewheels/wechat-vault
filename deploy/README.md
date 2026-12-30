@@ -1,6 +1,6 @@
 # 部署
 
-两台机器的增量同步：Mac **每 3 天**一次（launchd 仍每天 11:30 触发，wrapper 判断距上次成功不足 60 小时就跳过；`WECHAT_FORCE=1` 可强制补跑），Windows 周一至周五 12:03（错开，避免同时写云端）：`python -m wechat_vault.incremental`。结果发飞书群通知（见下）。
+两台机器的增量同步：Mac **每 3 天**一次（launchd 仍每天 11:30 触发，wrapper 判断距上次成功不足 60 小时就跳过；`WECHAT_FORCE=1` 可强制补跑），Windows 周一至周五 11:35（错开，避免同时写云端）：`python -m wechat_vault.incremental`。结果发飞书群通知（见下）。
 
 流程：取云端该来源（`win` / `mac`）的水位（`wx_sync_state` 的最大 `last_create_time`），回溯 7 天，
 直读本机数据库导出这段时间的消息和媒体，再幂等合并到 Tablestore / OSS。已存在的消息按 `(conv_id, msg_uid)` 跳过，
@@ -25,20 +25,20 @@
 
 - `run-windows.ps1`：从 Infisical 读取云端凭据和本机设备密钥（仅进当前进程环境变量），自动选可连通的代理（北京 → 中继），
   跑增量同步，日志在 `%LOCALAPPDATA%\wechat-vault\logs\incremental-YYYYMMDD.log`（保留 30 天）。多余参数原样传给 `incremental`。
-- `register-windows-task.ps1`：注册任务 `wechat-vault-incremental`，默认周一至周五 12:03（`-At HH:mm` 可改），仅当前用户登录时运行
+- `register-windows-task.ps1`：注册任务 `wechat-vault-incremental`，默认周一至周五 11:35（`-At HH:mm` 可改），仅当前用户登录时运行
   （Infisical CLI 登录按用户保存），错过的会在开机后补跑，上一次未结束则忽略新实例。
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File deploy\register-windows-task.ps1 [-At 12:03]
+powershell -ExecutionPolicy Bypass -File deploy\register-windows-task.ps1 [-At 11:35]
 Start-ScheduledTask wechat-vault-incremental     # 手动触发
 Unregister-ScheduledTask wechat-vault-incremental -Confirm:$false   # 卸载
 ```
 
 ## 结果通知（飞书）
 
-每次同步结束，`incremental` 向飞书群「微信归档同步通知」发一条消息：成功时汇总导出/新增/已存在消息数和媒体上传数、耗时；失败时给出来源、主机、错误类型。
+每次同步结束，`incremental` 向飞书群「微信归档同步通知」发一条消息：按设备展示真实新增、会话和消息分类及优先私聊的脱敏例子；无新增无告警静默。
 `--dry-run` 不发成功消息；`--no-notify-failure` 只关闭失败消息（Windows 包装脚本重试时，只有最后一次尝试才报失败）；`--test-notify` 发测试消息。
 `notify.py` 优先用开放平台 API（`FEISHU_APP_ID` + `FEISHU_APP_SECRET` + `FEISHU_CHAT_ID`），否则用已登录机器人的 `lark-cli`（只需 `FEISHU_CHAT_ID`）。
 `FEISHU_CHAT_ID`、`FEISHU_APP_ID` 在 Infisical `/wechat-vault`。Mac 靠 `lark-cli`（launchd 下可访问钥匙串，ssh 里不行）；
 Windows 没有 `lark-cli`，需要在 Infisical 补 `FEISHU_APP_SECRET` 才能发。
-通知本身不会因发送失败而改变退出码；Windows 的代理/密钥读取阶段失败（还没进 Python）只写日志，不会通知。
+通知本身不会因发送失败而改变退出码；Windows 的代理/密钥读取阶段失败（还没进 Python）由 wrapper 尝试告警。

@@ -301,3 +301,17 @@ def test_content_variant_is_saved_without_rewriting_canonical_message(tmp_path):
     assert store.variants[0][0].sort_seq == 123456
     assert store.variants[0][1] == "older-normalization"
     assert all(m.msg_uid != original.msg_uid for m in store.messages)
+
+
+def test_notice_observes_only_confirmed_inserts(tmp_path):
+    build_package(tmp_path)
+    for batch in (True, False):
+        store = FakeStore()
+        if batch:
+            store.put_messages = lambda messages: [True, False]
+        else:
+            store.put_message = lambda message: message.kind == "text"
+        seen = []
+        stats = import_staging(StagingPackage(tmp_path), store, None, config=CONFIG,
+                               no_media=True, on_insert=seen.append)
+        assert stats["written"] == 1 and [m.kind for m in seen] == ["text"]

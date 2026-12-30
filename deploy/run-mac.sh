@@ -17,7 +17,7 @@ alert() {
 token_file=${INFISICAL_TOKEN_FILE:-$HOME/.config/wechat-vault/infisical.token}
 if [ ! -r "$token_file" ]; then
   echo "missing Infisical service token: $token_file" >&2
-  alert "微信备份失败：取不到密钥" "Mac 上找不到 Infisical 服务令牌（${token_file}），本次备份未执行。"
+  alert "微信聊天记录｜个人 Mac mini｜失败" "Mac 上找不到 Infisical 服务令牌，本次备份未执行。"
   exit 4
 fi
 export INFISICAL_TOKEN=$(cat "$token_file")
@@ -53,6 +53,6 @@ fi
 
 if [ "$code" -ne 0 ]; then
   echo "backup failed with exit $code" >&2
-  alert "微信备份失败：$device" "退出码 ${code}。日志：~/Library/Logs/wechat-vault/err.log"
+  alert "微信聊天记录｜个人 Mac mini｜失败" "退出码 ${code}。日志：~/Library/Logs/wechat-vault/err.log"
 fi
 exit "$code"
